@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Bms</title><meta name="title" content="Bms"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branch Management System (BMS)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Main Firebase SDK for BMS authentication -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .modal { background-color: rgba(0,0,0,0.5); }
+        .tab-btn { border-color: transparent; color: #64748b; }
+        .tab-btn.active { border-color: #4f46e5; color: #4f46e5; font-weight: 700; }
+        .sortable { cursor: pointer; user-select: none; }
+        .sortable:hover { background-color: #f3f4f6; }
+        .sort-asc::after { content: ' ▲'; font-size: 0.8em; }
+        .sort-desc::after { content: ' ▼'; font-size: 0.8em; }
+        #full-page-loader.hidden { display: none; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+<link rel="stylesheet" href="/index.css">
+
+
+
+    <!-- Full Page Loader -->
+    <div id="full-page-loader" class="fixed inset-0 z-[10001] flex flex-col items-center justify-center p-4 bg-slate-100/80 backdrop-blur-sm">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-4 border-indigo-600"></div>
+        <p id="loader-text" class="text-lg font-semibold text-slate-700 mt-4">Initializing BMS...</p>
+    </div>
+
+    <!-- Login View -->
+    <div id="login-view" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-100">
+        <div class="w-full max-w-sm mx-auto bg-white p-8 rounded-2xl shadow-xl">
+            <h2 class="text-2xl font-bold text-slate-800 text-center mb-6">BMS Login</h2>
+            <form id="login-form" class="space-y-4">
+                 <div>
+                    <label for="email" class="sr-only">Email</label>
+                    <input type="email" id="email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required="" placeholder="Email">
+                </div>
+                 <div>
+                    <label for="password" class="sr-only">Password</label>
+                    <input type="password" id="password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required="" placeholder="Password">
+                </div>
+                 <button type="submit" class="w-full bg-indigo-700 text-white py-3 px-4 rounded-lg hover:bg-indigo-800 font-semibold">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="main-content" class="hidden max-w-7xl mx-auto">
+        <header class="flex flex-wrap justify-between items-center mb-6 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">Branch Management System</h1>
+                <p id="sync-status" class="text-sm text-slate-500 h-5"></p>
+            </div>
+            <div class="flex items-center gap-4">
+                 <button id="refresh-data-btn" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-2 p-2 rounded-lg hover:bg-indigo-100 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 110 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"></path></svg>
+                    Refresh Data
+                </button>
+                <button id="logout-btn" class="text-sm font-semibold text-red-600 hover:text-red-800">Logout</button>
+            </div>
+        </header>
+
+        <div class="border-b border-gray-200 mb-6">
+            <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                <button class="tab-btn active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-base" data-tab="dashboard">Dashboard</button>
+                <button class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-base" data-tab="all_orders">All Orders</button>
+                <button class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-base" data-tab="manage_branches">Manage Branches</button>
+            </nav>
+        </div>
+
+        <div id="tab-content">
+            <!-- Dashboard Tab -->
+            <div id="dashboard-tab">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md"><p class="text-sm font-medium text-gray-500">Total Orders (All Branches)</p><p id="total-orders" class="text-4xl font-bold text-indigo-600">0</p></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md"><p class="text-sm font-medium text-gray-500">Total Revenue (All Branches)</p><p id="total-revenue" class="text-4xl font-bold text-green-600">₹0</p></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md"><p class="text-sm font-medium text-gray-500">Total Branches</p><p id="total-branches" class="text-4xl font-bold text-blue-600">0</p></div>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-700 mb-4">Branch Performance</h2>
+                <div class="bg-white rounded-lg shadow-md overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50"><tr><th class="p-3 text-left text-sm font-semibold">Branch</th><th class="p-3 text-left text-sm font-semibold">Orders</th><th class="p-3 text-right text-sm font-semibold">Revenue</th></tr></thead>
+                        <tbody id="branch-performance-tbody"><tr><td colspan="3" class="p-8 text-center text-gray-500">Loading branch data...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- All Orders Tab -->
+            <div id="all_orders-tab" class="hidden">
+                <div class="bg-white p-4 rounded-lg shadow-md mb-4">
+                     <input type="search" id="orders-search" placeholder="Global search by Order #, Customer, or Branch..." class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                     <details class="mt-4">
+                        <summary class="font-semibold cursor-pointer text-sm text-gray-600">Advanced Filters</summary>
+                        <form id="advanced-filter-form" class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label for="filter-branch" class="block text-sm font-medium">Branch</label>
+                                <select id="filter-branch" class="w-full mt-1 p-2 border border-gray-300 rounded-md">
+                                    <option value="">All Branches</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="filter-status" class="block text-sm font-medium">Order Status</label>
+                                <select id="filter-status" class="w-full mt-1 p-2 border border-gray-300 rounded-md">
+                                    <option value="">All Statuses</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="In Progress">In Progress</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Ready for Pickup">Ready for Pickup</option>
+                                    <option value="Handover">Handover</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end gap-2">
+                                 <button type="submit" class="bg-indigo-600 text-white py-2 px-4 rounded-lg h-10">Apply</button>
+                                 <button type="button" id="clear-filters-btn" class="bg-gray-300 text-gray-800 py-2 px-4 rounded-lg h-10">Clear</button>
+                            </div>
+                        </form>
+                     </details>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-x-auto max-h-[60vh]">
+                    <table class="w-full min-w-[1200px]">
+                        <thead class="bg-slate-50 sticky top-0">
+                            <tr>
+                                <th class="p-3 text-left text-sm font-semibold sortable" data-sort="branchName">Branch</th>
+                                <th class="p-3 text-left text-sm font-semibold sortable" data-sort="orderNumber">Order #</th>
+                                <th class="p-3 text-left text-sm font-semibold sortable" data-sort="customerName">Customer</th>
+                                <th class="p-3 text-left text-sm font-semibold sortable" data-sort="status">Status</th>
+                                <th class="p-3 text-right text-sm font-semibold sortable" data-sort="total">Total</th>
+                                <th class="p-3 text-right text-sm font-semibold sortable" data-sort="balance">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-orders-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Manage Branches Tab -->
+            <div id="manage_branches-tab" class="hidden">
+                 <button id="add-branch-btn" class="bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-indigo-700 mb-6">Add New Branch</button>
+                 <div id="branches-list" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Branch Modal -->
+    <div id="branch-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b flex justify-between items-center"><h3 id="branch-modal-title" class="text-xl font-bold">Add Branch</h3><button id="close-branch-modal-btn" class="text-gray-500 hover:text-gray-800 text-2xl">×</button></div>
+            <form id="branch-form" class="flex-grow overflow-y-auto p-6 space-y-4">
+                <input type="hidden" id="branch-id">
+                <div><label for="branch-name" class="block text-sm font-medium">Branch Name</label><input type="text" id="branch-name" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" required=""></div>
+                <div><label for="branch-address" class="block text-sm font-medium">Address (City, State)</label><input type="text" id="branch-address" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" required=""></div>
+                <div><label for="branch-config" class="block text-sm font-medium">Firebase Config (JSON)</label><textarea id="branch-config" rows="8" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 font-mono text-xs" placeholder="Paste the firebaseConfig object here..." required=""></textarea></div>
+                <div class="pt-4 flex justify-end"><button type="submit" class="bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-indigo-700">Save Branch</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 bg-gray-900 text-white py-2 px-4 rounded-lg shadow-lg"></div>
+
+    <script>
+        const mainFirebaseConfig = {
+            apiKey: "AIzaSyC0_DQIiyaVQllFH4pxH1Dm3r2kFXXoOgc",
+            authDomain: "navrosetailorapp.firebaseapp.com",
+            databaseURL: "https://navrosetailorapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "navrosetailorapp"
+        };
+        
+        let mainApp, mainDb, mainAuth;
+        let branchApps = {};
+        let allBranchData = {}; // { branchId: { branchName: '..', orders: [...] } }
+        let currentSort = { key: 'orderNumber', order: 'desc' };
+
+        // --- UI Elements ---
+        const loginView = document.getElementById('login-view');
+        const mainContent = document.getElementById('main-content');
+        const loader = document.getElementById('full-page-loader');
+        const loaderText = document.getElementById('loader-text');
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function calculateOrderValue(order) {
+            if (!order || !order.type) return { total: 0, balance: 0 };
+            let totalCharges = 0;
+            if (order.type === 'stitching' && Array.isArray(order.items)) {
+                totalCharges = order.items.reduce((sum, item) => sum + (parseFloat(item.charges) || 0), 0);
+            } else if (order.type === 'alteration') {
+                totalCharges = parseFloat(order.charges) || 0;
+            } else if (order.type === 'bulk' && Array.isArray(order.items)) {
+                totalCharges = order.items.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+            } else if (order.totalAmount) { // Fallback for other structures
+                totalCharges = parseFloat(order.totalAmount) || 0;
+            } else if (order.charges) {
+                totalCharges = parseFloat(order.charges) || 0;
+            }
+            const receivedPayment = parseFloat(order.receivedPayment) || 0;
+            const balance = Math.max(0, totalCharges - receivedPayment);
+            return { total: totalCharges, balance: balance };
+        }
+
+        // --- Branch Data Aggregation ---
+        function initializeBranchConnection(branch) {
+            // This is safe because branch.id is guaranteed to be the Firebase key
+            if (!branch || !branch.id || branchApps[branch.id]) {
+                if(branchApps[branch.id]) {
+                    // Config might have changed, so disconnect and reconnect
+                    disconnectBranch(branch.id);
+                } else {
+                    return Promise.resolve(); // No action needed
+                }
+            }
+
+            return new Promise((resolve) => {
+                try {
+                    let configStr = branch.config.trim();
+                    const jsonStart = configStr.indexOf('{');
+                    const jsonEnd = configStr.lastIndexOf('}');
+                    if (jsonStart === -1 || jsonEnd === -1) throw new Error("Invalid config format");
+                    configStr = configStr.substring(jsonStart, jsonEnd + 1);
+                    
+                    const config = JSON.parse(configStr);
+                    const app = firebase.initializeApp(config, branch.id);
+                    branchApps[branch.id] = app;
+                    
+                    const db = app.database();
+                    const ordersRef = db.ref('orders');
+
+                    // Initial fetch
+                    ordersRef.once('value', snapshot => {
+                        const orders = snapshot.val() || {};
+                        allBranchData[branch.id] = {
+                            branchName: branch.name,
+                            orders: Object.values(orders)
+                        };
+                        resolve(); // Resolve promise on first load
+                        
+                        // Then attach real-time listener for subsequent updates
+                        ordersRef.on('value', liveSnapshot => {
+                             const liveOrders = liveSnapshot.val() || {};
+                             allBranchData[branch.id] = {
+                                 branchName: branch.name,
+                                 orders: Object.values(liveOrders)
+                             };
+                             document.getElementById('sync-status').textContent = `Syncing... [${branch.name}]`;
+                             renderDashboard();
+                             setTimeout(() => { document.getElementById('sync-status').textContent = ''; }, 2000);
+                        }, error => {
+                            console.error(`Real-time listener failed for ${branch.name}:`, error);
+                            disconnectBranch(branch.id);
+                        });
+
+                    }, error => {
+                         console.error(`Initial fetch failed for ${branch.name}:`, error);
+                         showToast(`Failed to connect to ${branch.name}.`);
+                         delete branchApps[branch.id];
+                         resolve(); // Resolve even on failure to not block UI
+                    });
+
+                } catch (e) {
+                    console.error(`Invalid Firebase config for branch ${branch.name}:`, e);
+                    showToast(`Invalid config for ${branch.name}.`);
+                    resolve(); // Resolve on failure
+                }
+            });
+        }
+
+        function disconnectBranch(branchId) {
+            const app = branchApps[branchId];
+            if (app) {
+                try {
+                    app.database().ref('orders').off();
+                    app.delete();
+                } catch(e) { console.warn(`Could not fully disconnect branch ${branchId}`, e); }
+                delete branchApps[branchId];
+                delete allBranchData[branchId];
+            }
+        }
+        
+        async function fetchAllBranchData(branches) {
+            loader.classList.remove('hidden');
+            loaderText.textContent = `Connecting to ${branches.length} branches...`;
+            
+            // Disconnect any branches that no longer exist
+            const newBranchIds = branches.map(b => b.id);
+            Object.keys(branchApps).forEach(id => {
+                if (!newBranchIds.includes(id)) {
+                    disconnectBranch(id);
+                }
+            });
+
+            const connectionPromises = branches.map(initializeBranchConnection);
+            await Promise.all(connectionPromises);
+            
+            loaderText.textContent = `Rendering data...`;
+            renderDashboard();
+            loader.classList.add('hidden');
+        }
+
+        // --- Rendering ---
+        function renderDashboard() {
+            const branches = Object.values(allBranchData);
+            let totalOrders = 0;
+            let totalRevenue = 0;
+
+            const performanceTbody = document.getElementById('branch-performance-tbody');
+            performanceTbody.innerHTML = '';
+            
+            if (branches.length === 0) {
+                 performanceTbody.innerHTML = `<tr><td colspan="3" class="p-8 text-center text-gray-500">No branches connected.</td></tr>`;
+            } else {
+                 branches.forEach(data => {
+                    const branchRevenue = data.orders.reduce((sum, order) => sum + calculateOrderValue(order).total, 0);
+                    
+                    totalOrders += data.orders.length;
+                    totalRevenue += branchRevenue;
+
+                    const row = `<tr>
+                        <td class="p-3 font-medium">${data.branchName}</td>
+                        <td class="p-3">${data.orders.length}</td>
+                        <td class="p-3 text-right font-mono font-semibold text-green-700">₹${branchRevenue.toFixed(2)}</td>
+                    </tr>`;
+                    performanceTbody.innerHTML += row;
+                });
+            }
+
+            document.getElementById('total-orders').textContent = totalOrders;
+            document.getElementById('total-revenue').textContent = `₹${totalRevenue.toFixed(2)}`;
+            document.getElementById('total-branches').textContent = branches.length;
+
+            renderAllOrdersTable();
+        }
+
+        function renderAllOrdersTable() {
+            const allOrdersTbody = document.getElementById('all-orders-tbody');
+            allOrdersTbody.innerHTML = '';
+
+            let allOrders = Object.values(allBranchData).flatMap(data => 
+                data.orders.map(order => ({ ...order, branchName: data.branchName, ...calculateOrderValue(order) }))
+            );
+            
+            const filterBranch = document.getElementById('filter-branch').value;
+            const filterStatus = document.getElementById('filter-status').value;
+            if (filterBranch) { allOrders = allOrders.filter(o => o.branchName === filterBranch); }
+            if (filterStatus) {
+                const status = (o) => (o.pipelineStatus || (o.status === 'Completed' ? 'Handover' : (o.status || 'Pending')));
+                allOrders = allOrders.filter(o => status(o) === filterStatus);
+            }
+
+            const searchTerm = document.getElementById('orders-search').value.toLowerCase();
+            if (searchTerm) {
+                allOrders = allOrders.filter(o => 
+                    (o.branchName.toLowerCase().includes(searchTerm) ||
+                    (o.orderNumber && o.orderNumber.toString().includes(searchTerm)) ||
+                    (o.customerName && o.customerName.toLowerCase().includes(searchTerm)))
+                );
+            }
+            
+            allOrders.sort((a, b) => {
+                let valA = a[currentSort.key] || ''; let valB = b[currentSort.key] || '';
+                if (typeof valA === 'string') { valA = valA.toLowerCase(); valB = String(valB).toLowerCase(); }
+                if (valA < valB) return currentSort.order === 'asc' ? -1 : 1;
+                if (valA > valB) return currentSort.order === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            if (allOrders.length === 0) {
+                 allOrdersTbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-500">No orders found.</td></tr>`;
+                 return;
+            }
+
+            allOrdersTbody.innerHTML = allOrders.map(order => {
+                const status = order.pipelineStatus || (order.status === 'Completed' ? 'Handover' : (order.status || 'Pending'));
+                return `
+                <tr class="hover:bg-slate-50 border-b">
+                    <td class="p-3 font-semibold text-indigo-700">${order.branchName}</td>
+                    <td class="p-3 font-mono">#${order.orderNumber}</td>
+                    <td class="p-3">${order.customerName}</td>
+                    <td class="p-3">${status}</td>
+                    <td class="p-3 text-right font-mono">₹${order.total.toFixed(2)}</td>
+                    <td class="p-3 text-right font-mono ${order.balance > 0 ? 'text-red-600 font-bold' : ''}">₹${order.balance.toFixed(2)}</td>
+                </tr>
+            `}).join('');
+
+            updateSortIndicators();
+        }
+
+        function updateSortIndicators() {
+            document.querySelectorAll('#all_orders-tab .sortable').forEach(th => {
+                th.classList.remove('sort-asc', 'sort-desc');
+                if (th.dataset.sort === currentSort.key) {
+                    th.classList.add(currentSort.order === 'asc' ? 'sort-asc' : 'sort-desc');
+                }
+            });
+        }
+        
+        function renderBranchesList(branchesArray) {
+            const container = document.getElementById('branches-list');
+            const filterBranchSelect = document.getElementById('filter-branch');
+            
+            container.innerHTML = '';
+            filterBranchSelect.innerHTML = '<option value="">All Branches</option>';
+            
+            if (branchesArray.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500">No branches registered yet.</p>';
+                return;
+            }
+            branchesArray.forEach(branch => {
+                const div = document.createElement('div');
+                div.className = 'bg-white p-4 rounded-lg shadow-sm flex justify-between items-center';
+                div.innerHTML = `
+                    <div>
+                        <p class="font-bold text-slate-800">${branch.name}</p>
+                        <p class="text-sm text-slate-500">${branch.address}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="edit-branch-btn text-sm font-semibold text-blue-600 hover:underline">Edit</button>
+                        <button class="delete-branch-btn text-sm font-semibold text-red-600 hover:underline">Delete</button>
+                    </div>`;
+                div.querySelector('.edit-branch-btn').onclick = () => openBranchModal(branch); 
+                div.querySelector('.delete-branch-btn').onclick = () => deleteBranch(branch.id, branch.name);
+                container.appendChild(div);
+
+                const option = document.createElement('option');
+                option.value = branch.name;
+                option.textContent = branch.name;
+                filterBranchSelect.appendChild(option);
+            });
+        }
+        
+        // --- Branch CRUD ---
+        function openBranchModal(branch = null) {
+            const modal = document.getElementById('branch-modal');
+            const form = document.getElementById('branch-form');
+            form.reset();
+            document.getElementById('branch-id').value = '';
+
+            if (branch) {
+                document.getElementById('branch-modal-title').textContent = 'Edit Branch';
+                document.getElementById('branch-id').value = branch.id;
+                document.getElementById('branch-name').value = branch.name;
+                document.getElementById('branch-address').value = branch.address;
+                document.getElementById('branch-config').value = branch.config;
+            } else {
+                document.getElementById('branch-modal-title').textContent = 'Add New Branch';
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        async function handleBranchFormSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('branch-id').value;
+            const name = document.getElementById('branch-name').value.trim();
+            const address = document.getElementById('branch-address').value.trim();
+            let configStr = document.getElementById('branch-config').value.trim();
+
+            if (!name || !address || !configStr) {
+                showToast("Please fill all fields."); return;
+            }
+
+            const jsonStart = configStr.indexOf('{');
+            const jsonEnd = configStr.lastIndexOf('}');
+            if (jsonStart === -1 || jsonEnd === -1) {
+                showToast("Invalid Firebase config format."); return;
+            }
+            configStr = configStr.substring(jsonStart, jsonEnd + 1);
+
+            let config;
+            try { config = JSON.parse(configStr); } catch (error) {
+                showToast("Error parsing Firebase config."); return;
+            }
+
+            if (!config.apiKey || !config.databaseURL) {
+                showToast("Config missing 'apiKey' or 'databaseURL'."); return;
+            }
+            
+            const branchData = { name, address, config: configStr };
+            
+            try {
+                if (id) {
+                    await mainDb.ref(`branches/${id}`).update(branchData);
+                    showToast("Branch updated successfully.");
+                } else {
+                    await mainDb.ref('branches').push(branchData);
+                    showToast("Branch added successfully.");
+                }
+                document.getElementById('branch-modal').classList.add('hidden');
+            } catch (error) { showToast("Error saving branch."); }
+        }
+        
+        async function deleteBranch(branchId, branchName) {
+            if (confirm(`Are you sure you want to delete the branch "${branchName}"?`)) {
+                try { await mainDb.ref(`branches/${branchId}`).remove(); showToast("Branch deleted."); }
+                catch(error) { showToast("Error deleting branch."); }
+            }
+        }
+        
+        // --- Initialization ---
+        async function initializeBMS() {
+            mainContent.classList.remove('hidden');
+            loginView.classList.add('hidden');
+            
+            mainDb.ref('branches').on('value', async snapshot => {
+                const branchesData = snapshot.val() || {};
+                const branchesList = Object.keys(branchesData).map(key => ({ id: key, ...branchesData[key] }));
+                renderBranchesList(branchesList);
+                await fetchAllBranchData(branchesList);
+            });
+
+            document.getElementById('refresh-data-btn').onclick = async () => {
+                const branchesSnap = await mainDb.ref('branches').once('value');
+                const branchesList = Object.keys(branchesSnap.val() || {}).map(key => ({ id: key, ...branchesSnap.val()[key] }));
+                await fetchAllBranchData(branchesList);
+                showToast("Data refreshed.");
+            };
+
+            document.getElementById('logout-btn').onclick = () => mainAuth.signOut();
+            document.getElementById('add-branch-btn').onclick = () => openBranchModal();
+            document.getElementById('close-branch-modal-btn').onclick = () => document.getElementById('branch-modal').classList.add('hidden');
+            document.getElementById('branch-form').onsubmit = handleBranchFormSubmit;
+            
+            document.getElementById('orders-search').oninput = renderAllOrdersTable;
+            document.getElementById('advanced-filter-form').onsubmit = (e) => { e.preventDefault(); renderAllOrdersTable(); };
+            document.getElementById('clear-filters-btn').onclick = () => {
+                document.getElementById('advanced-filter-form').reset();
+                renderAllOrdersTable();
+            };
+
+            document.querySelectorAll('#all_orders-tab .sortable').forEach(th => {
+                th.onclick = () => {
+                    const key = th.dataset.sort;
+                    if (currentSort.key === key) {
+                        currentSort.order = currentSort.order === 'asc' ? 'desc' : 'asc';
+                    } else { currentSort.key = key; currentSort.order = 'asc'; }
+                    renderAllOrdersTable();
+                };
+            });
+            
+            document.querySelectorAll('.tab-btn').forEach(tab => {
+                tab.onclick = () => {
+                    document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.querySelectorAll('#tab-content > div').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(`${tab.dataset.tab}-tab`).classList.remove('hidden');
+                }
+            });
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loader.classList.remove('hidden');
+            try {
+                mainApp = firebase.initializeApp(mainFirebaseConfig);
+                mainDb = mainApp.database();
+                mainAuth = mainApp.auth();
+
+                mainAuth.onAuthStateChanged(user => {
+                    if (user) { initializeBMS(); } 
+                    else {
+                        mainContent.classList.add('hidden');
+                        loginView.classList.remove('hidden');
+                        loader.classList.add('hidden');
+                        Object.keys(branchApps).forEach(disconnectBranch);
+                    }
+                });
+
+                document.getElementById('login-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById('email').value;
+                    const password = document.getElementById('password').value;
+                    mainAuth.signInWithEmailAndPassword(email, password)
+                        .catch(error => showToast("Login Failed: " + error.message));
+                });
+
+            } catch(e) { console.error(e); alert("Firebase connection failed."); }
+        });
+    </script>
+<script type="module" src="/index.tsx"></script>
+
+
+<script src="./script.js"></script></body></html>
